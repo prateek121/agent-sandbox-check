@@ -1,0 +1,13 @@
+name: Agent Sandbox Check
+description: Check a Docker inspect export for excessive agent permissions
+inputs:
+  inspect:
+    description: Local path to a container inspect JSON array
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INSPECT_FILE: ${{ inputs.inspect }}
+      run: python3 -I "$GITHUB_ACTION_PATH/agent_sandbox_check.py" -- "${INSPECT_FILE:?Missing inspect export}"
