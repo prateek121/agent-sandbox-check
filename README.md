@@ -13,6 +13,21 @@ Try `python3 agent_sandbox_check.py example.json` in this checkout. The sample f
 
 The offline policy expects a numeric nonzero UID, a read-only root filesystem, no privileged mode, no network, all capabilities dropped, no added capabilities and no host PID or IPC namespace. It flags all bind mounts and writable non-tmpfs mounts. A read-only socket bind can still grant access to a service.
 
+## Saving a smaller export
+
+If a later step needs a file, run this Bash example from the checker checkout with jq installed.
+
+```bash
+set -eo pipefail
+umask 077
+evidence=$(mktemp)
+trap 'rm -f "$evidence"' EXIT
+docker container inspect my-agent | jq -f inspect-fields.jq > "$evidence"
+agent-sandbox-check "$evidence"
+```
+
+The filter keeps only fields used by the policy. It drops environment variables, commands and mount paths. It preserves missing keys because filling in a missing `CapAdd` with `null` can make incomplete evidence pass. Keep the file private. Retained fields such as `Config.User` can still identify a user.
+
 ## GitHub Actions
 
 After a trusted step produces a local inspect export, add this step on an Ubuntu runner.
