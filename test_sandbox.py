@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -25,3 +27,28 @@ class SandboxTests(unittest.TestCase):
     def test_missing_configuration(self):
         with self.assertRaises(KeyError):
             review({})
+
+    def test_stdin_matches_file_without_exposing_environment(self):
+        command = [sys.executable, "agent_sandbox_check.py"]
+        baseline = subprocess.run(command + ["example.json"], capture_output=True)
+        self.container["Config"]["Env"] = ["TOKEN=synthetic-marker"]
+        for status in (1, 0):
+            result = subprocess.run(command + ["-"], capture_output=True,
+                                    input=json.dumps([self.container]).encode())
+            self.assertEqual(result.returncode, status)
+            self.assertEqual(result.stderr, b"")
+            self.assertNotIn(b"synthetic-marker", result.stdout)
+            if status == 1:
+                self.assertEqual(baseline.returncode, 1)
+                self.assertEqual(result.stdout, baseline.stdout)
+            else:
+                self.assertEqual(json.loads(result.stdout), [{"index": 0, "findings": []}])
+            self.container["Mounts"] = []
+
+    def test_invalid_stdin(self):
+        for data in (b"", b"[]", b'["synthetic-marker"', b"\xff"):
+            result = subprocess.run([sys.executable, "agent_sandbox_check.py", "-"],
+                                    capture_output=True, input=data)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(b"synthetic-marker", result.stderr)

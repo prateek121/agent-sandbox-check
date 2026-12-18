@@ -1,13 +1,13 @@
 # Agent Sandbox Check
 
-Review Docker settings before assigning an offline job to a container. Save an inspect export locally, then run the checker without Docker access.
+Review Docker settings before assigning an offline job to a container. Pipe the configuration directly to the checker to avoid saving a copy of the raw export.
 
 ```sh
-docker container inspect my-agent > inspect.json
-agent-sandbox-check inspect.json
+set -o pipefail
+docker container inspect my-agent | agent-sandbox-check -
 ```
 
-Keep inspect exports private. They can contain environment secrets. The JSON report identifies containers and mounts by zero-based index and omits paths, commands and environment values.
+The checker needs no Docker access. For an existing file, run `agent-sandbox-check inspect.json`. Keep inspect exports private. They can contain environment secrets. The JSON report identifies containers and mounts by zero-based index and omits paths, commands and environment values.
 
 Try `python3 agent_sandbox_check.py example.json` in this checkout. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
 
@@ -18,7 +18,7 @@ The offline policy expects a numeric nonzero UID, a read-only root filesystem, n
 After a trusted step produces a local inspect export, add this step on an Ubuntu runner.
 
 ```yaml
-- uses: prateek121/agent-sandbox-check@v1.0.0
+- uses: prateek121/agent-sandbox-check@v1.0.1
   with:
     inspect: inspect.json
 ```
@@ -30,7 +30,7 @@ This checks the supplied configuration only. It cannot validate export provenanc
 In a Python 3.9+ virtual environment with Git available, run the following command.
 
 ```sh
-python3 -m pip install "git+https://github.com/prateek121/agent-sandbox-check.git@v1.0.0"
+python3 -m pip install "git+https://github.com/prateek121/agent-sandbox-check.git@v1.0.1"
 ```
 
 Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout. MIT licensed.

@@ -42,10 +42,11 @@ def review(container):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("inspect", type=Path)
+    parser.add_argument("inspect", help="Docker inspect JSON file or - for standard input")
     args = parser.parse_args()
     try:
-        containers = json.loads(args.inspect.read_bytes())
+        data = sys.stdin.buffer.read() if args.inspect == "-" else Path(args.inspect).read_bytes()
+        containers = json.loads(data)
         if not isinstance(containers, list) or not containers:
             raise ValueError
         results = [{"index": i, "findings": review(c)} for i, c in enumerate(containers)]
