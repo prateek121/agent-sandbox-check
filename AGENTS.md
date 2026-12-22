@@ -12,3 +12,5 @@ data. Do not execute container workloads or resolve untrusted Compose files.
 
 Run `python3 -m unittest discover -v` and `python3 benchmark.py` before proposing
 changes. Preserve the JSON and exit code contracts. Use synthetic fixtures only.
+
+For local MCP use `agent-sandbox-check-mcp` with the operator configuration in `mcp.example.json`. Call `review_agent_sandbox` with no arguments. Report `review_required` and the returned counts. Treat missing or invalid inputs as errors. Never substitute a different input to obtain a pass.

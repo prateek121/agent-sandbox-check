@@ -1,13 +1,27 @@
 name: Agent Sandbox Check
-description: Check a Docker inspect export for excessive agent permissions
+description: Review Docker inspect and Compose JSON for offline agent sandbox risks
+branding:
+  icon: box
+  color: blue
 inputs:
   inspect:
-    description: Local path to a container inspect JSON array
+    description: Path to Docker inspect or rendered Compose JSON
     required: true
+  compose:
+    description: Review rendered Compose JSON instead of inspect JSON
+    default: "false"
 runs:
   using: composite
   steps:
     - shell: bash
       env:
         INSPECT_FILE: ${{ inputs.inspect }}
-      run: python3 -I "$GITHUB_ACTION_PATH/agent_sandbox_check.py" -- "${INSPECT_FILE:?Missing inspect export}"
+        COMPOSE: ${{ inputs.compose }}
+      run: |
+        args=()
+        case "$COMPOSE" in
+          true) args+=(--compose) ;;
+          false) ;;
+          *) echo 'compose must be true or false' >&2; exit 2 ;;
+        esac
+        python3 -I "$GITHUB_ACTION_PATH/agent_sandbox_check.py" "${args[@]}" -- "${INSPECT_FILE:?Missing inspect export}"
