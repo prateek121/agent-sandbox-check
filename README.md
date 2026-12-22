@@ -13,6 +13,23 @@ Try `python3 agent_sandbox_check.py example.json` in this checkout. The sample f
 
 The offline policy expects a numeric nonzero UID, a read-only root filesystem, no privileged mode, no network, all capabilities dropped, no added capabilities and no host PID or IPC namespace. It flags all bind mounts and writable non-tmpfs mounts. A read-only socket bind can still grant access to a service.
 
+## Review Compose before launch
+
+Run this from a trusted Compose project using the same files and profiles as the planned deployment. [Compose renders the merged configuration](https://docs.docker.com/reference/cli/docker/compose/config/), which can include secrets. Keep the output private.
+
+```bash
+set -o pipefail
+docker compose config --format json | agent-sandbox-check --compose -
+```
+
+For saved JSON use `agent-sandbox-check --compose rendered.json`. Each index refers to a service in alphabetical order by name, starting at zero. Mount indices follow the rendered `volumes` array. Use `cap_drop: [ALL]`, `network_mode: none`, `read_only: true` and an explicit nonzero numeric user. An image's default user cannot be confirmed here.
+
+Bind, volume and tmpfs entries are supported. Configs, secrets, inherited volumes, devices and API socket access produce separate review findings. Check the actual container with inspect as well. Image volumes, lifecycle hooks and runtime overrides are outside this preflight.
+
+## Reproduce the benchmark
+
+Run `python3 benchmark.py --render` from the checkout with Docker Compose installed, or `python3 benchmark.py` to test the synthetic settings with Python alone. No containers start. Compose v5.6.0 validated the entire 12-service example. The checker flagged all nine expected policy violations, including the read-only bind mount, and left all three controls clean. The benchmark measures agreement with the [fixture expectations](benchmark.py).
+
 ## Saving a smaller export
 
 If a later step needs a file, run this Bash example from the checker checkout with jq installed.

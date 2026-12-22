@@ -1,4 +1,4 @@
-"""Review a Docker container inspect export against an offline agent policy."""
+"""Review Docker inspect or rendered Compose JSON against an offline agent policy."""
 import argparse
 import json
 import sys
@@ -40,17 +40,78 @@ def review(container):
     return findings
 
 
+def _review_service(service):
+    """Map a rendered Compose service onto the inspect policy without launching it."""
+    if not isinstance(service, dict):
+        raise ValueError
+    for key in ("privileged", "read_only", "use_api_socket"):
+        if key in service and not isinstance(service[key], bool):
+            raise ValueError
+    for key in ("network_mode", "pid", "ipc", "user"):
+        if key in service and not isinstance(service[key], str):
+            raise ValueError
+    if "network_mode" in service and "networks" in service:
+        raise ValueError
+
+    volumes = service.get("volumes", [])
+    if not isinstance(volumes, list):
+        raise ValueError
+    mounts = []
+    for volume in volumes:
+        if not isinstance(volume, dict) or volume.get("type") not in ("bind", "volume", "tmpfs"):
+            raise ValueError
+        read_only = volume.get("read_only", False)
+        if not isinstance(read_only, bool):
+            raise ValueError
+        mounts.append({"Type": volume["type"], "RW": not read_only})
+
+    findings = review({
+        "Config": {"User": service.get("user", "")},
+        "HostConfig": {
+            "Privileged": service.get("privileged", False),
+            "ReadonlyRootfs": service.get("read_only", False),
+            "NetworkMode": service.get("network_mode", "default"),
+            "CapAdd": service.get("cap_add"),
+            "CapDrop": service.get("cap_drop"),
+            "PidMode": service.get("pid", ""),
+            "IpcMode": service.get("ipc", ""),
+        },
+        "Mounts": mounts,
+    })
+    # These may introduce mounts or host access outside the declared volumes.
+    for field in ("configs", "secrets", "volumes_from", "use_api_socket", "devices"):
+        if service.get(field):
+            findings.append("review_" + field)
+    return findings
+
+
+def review_document(document, *, compose=False):
+    """Return indexed findings without copying identifiers or environment values."""
+    if compose:
+        if not isinstance(document, dict):
+            raise ValueError
+        services = document.get("services")
+        if not isinstance(services, dict) or not services:
+            raise ValueError
+        return [{"index": i, "findings": _review_service(services[name])}
+                for i, name in enumerate(sorted(services))]
+    if not isinstance(document, list) or not document:
+        raise ValueError
+    return [{"index": i, "findings": review(c)} for i, c in enumerate(document)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("inspect", help="Docker inspect JSON file or - for standard input")
+    parser.add_argument("input", help="Docker inspect JSON file or - for standard input")
+    parser.add_argument("--compose", action="store_true",
+                        help="review docker compose config --format json instead")
     args = parser.parse_args()
     try:
-        data = sys.stdin.buffer.read() if args.inspect == "-" else Path(args.inspect).read_bytes()
-        containers = json.loads(data)
-        if not isinstance(containers, list) or not containers:
-            raise ValueError
-        results = [{"index": i, "findings": review(c)} for i, c in enumerate(containers)]
+        data = sys.stdin.buffer.read() if args.input == "-" else Path(args.input).read_bytes()
+        results = review_document(json.loads(data), compose=args.compose)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        if args.compose:
+            parser.error("Expected supported docker compose config --format json output")
         parser.error("Expected a nonempty Docker container inspect JSON array")
     print(json.dumps(results, indent=2))
     return int(any(row["findings"] for row in results))
