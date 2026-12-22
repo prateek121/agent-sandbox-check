@@ -1,15 +1,31 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "agent-sandbox-check"
-version = "1.0.1"
+version = "1.1.0"
+description = "Review Docker inspect and Compose JSON for offline agent sandbox risks"
+readme = "README.md"
+keywords = ["mcp", "security", "docker", "compose", "sandbox"]
 requires-python = ">=3.9"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+Homepage = "https://github.com/prateek121/agent-sandbox-check"
+Issues = "https://github.com/prateek121/agent-sandbox-check/issues"
+Releases = "https://github.com/prateek121/agent-sandbox-check/releases"
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.30,<2"]
 
 [project.scripts]
+agent-sandbox-check-mcp = "agent_sandbox_mcp:main"
 agent-sandbox-check = "agent_sandbox_check:main"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["agent_sandbox_check.py"]
+only-include = ["agent_sandbox_check.py", "agent_sandbox_mcp.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/*.py", "/LICENSE", "/README.md", "/pyproject.toml", "/action.yml", "/AGENTS.md", "/mcp.example.json", "/bundle", "/example.json", "/inspect-fields.jq"]

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "agent-sandbox-check": {
+      "command": "agent-sandbox-check-mcp",
+      "args": [
+        "/absolute/path/to/agent-sandbox-check/example.json"
+      ]
+    }
+  }
+}

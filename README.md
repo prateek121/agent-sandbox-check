@@ -1,5 +1,7 @@
 # Agent Sandbox Check
 
+[Install](#install-and-test) · [GitHub Actions](#github-actions) · [Local MCP](#local-mcp-server) · [Release files](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0)
+
 Review Docker settings before assigning an offline job to a container. Pipe the configuration directly to the checker to avoid saving a copy of the raw export.
 
 ```sh
@@ -12,6 +14,23 @@ The checker needs no Docker access. For an existing file, run `agent-sandbox-che
 Try `python3 agent_sandbox_check.py example.json` in this checkout. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
 
 The offline policy expects a numeric nonzero UID, a read-only root filesystem, no privileged mode, no network, all capabilities dropped, no added capabilities and no host PID or IPC namespace. It flags all bind mounts and writable non-tmpfs mounts. A read-only socket bind can still grant access to a service.
+
+## Review Compose before launch
+
+Run this from a trusted Compose project using the same files and profiles as the planned deployment. [Compose renders the merged configuration](https://docs.docker.com/reference/cli/docker/compose/config/), which can include secrets. Keep the output private.
+
+```bash
+set -o pipefail
+docker compose config --format json | agent-sandbox-check --compose -
+```
+
+For saved JSON use `agent-sandbox-check --compose rendered.json`. Each index refers to a service in alphabetical order by name, starting at zero. Mount indices follow the rendered `volumes` array. Use `cap_drop: [ALL]`, `network_mode: none`, `read_only: true` and an explicit nonzero numeric user. An image's default user cannot be confirmed here.
+
+Bind, volume and tmpfs entries are supported. Configs, secrets, inherited volumes, devices and API socket access produce separate review findings. Check the actual container with inspect as well. Image volumes, lifecycle hooks and runtime overrides are outside this preflight.
+
+## Reproduce the benchmark
+
+Run `python3 benchmark.py --render` from the checkout with Docker Compose installed, or `python3 benchmark.py` to test the synthetic settings with Python alone. No containers start. Compose v5.6.0 validated the entire 12-service example. The checker flagged all nine expected policy violations, including the read-only bind mount, and left all three controls clean. The benchmark measures agreement with the [fixture expectations](benchmark.py).
 
 ## Saving a smaller export
 
@@ -28,24 +47,46 @@ agent-sandbox-check "$evidence"
 
 The filter keeps only fields used by the policy. It drops environment variables, commands and mount paths. It preserves missing keys because filling in a missing `CapAdd` with `null` can make incomplete evidence pass. Keep the file private. Retained fields such as `Config.User` can still identify a user.
 
+## Local MCP server
+
+[Download the MCP bundle](https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent-sandbox-check.mcpb) for a client supporting MCPB 0.4 and the uv runtime. The first launch downloads dependencies. Alternatively, install the stdio command in a Python 3.10+ virtual environment.
+
+```bash
+python3 -m pip install "agent-sandbox-check[mcp] @ https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent_sandbox_check-1.1.0-py3-none-any.whl"
+```
+
+Copy [the sample configuration](mcp.example.json) into your client. Set `command` to the absolute path of `agent-sandbox-check-mcp` and replace the sample paths with trusted absolute paths. The example fixtures are in the repository. Ask the client to call `review_agent_sandbox` with no arguments.
+
+> Which container indices need review and which policy checks failed?
+
+The bundle accepts an inspect export. For rendered Compose JSON add <code>--compose</code> before the path in the stdio configuration. The report includes at most 50 flagged entries with indices and finding codes. It omits commands, host paths and environment values.
+
+The server rereads the configured files locally on each call. It provides no shell, arbitrary path input or network listener. Your client may send tool results to its model. Keep the files in a trusted directory. Treat tool errors as incomplete reviews. Run `python smoke_mcp.py` from the checkout with the installed environment active to test discovery, a real call and an invalid input.
+
 ## GitHub Actions
 
 After a trusted step produces a local inspect export, add this step on an Ubuntu runner.
 
 ```yaml
-- uses: prateek121/agent-sandbox-check@v1.0.1
+- uses: prateek121/agent-sandbox-check@v1.1.0
   with:
     inspect: inspect.json
 ```
+
+For a trusted rendered Compose export, set `inspect: rendered.json` and `compose: "true"`.
 
 This checks the supplied configuration only. It cannot validate export provenance, live isolation, image contents, kernel controls or resource limits. Use a trusted runner to collect evidence before workloads start.
 
 ## Install and test
 
-In a Python 3.9+ virtual environment with Git available, run the following command.
+In a Python 3.9+ virtual environment, run the following command.
 
 ```sh
-python3 -m pip install "git+https://github.com/prateek121/agent-sandbox-check.git@v1.0.1"
+python3 -m pip install "https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent_sandbox_check-1.1.0-py3-none-any.whl"
 ```
 
 Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout. MIT licensed.
+
+## Share a workflow
+
+[Report a use case or integration problem](https://github.com/prateek121/agent-sandbox-check/issues/new?template=workflow.yml). Include only public links or synthetic examples. No usage telemetry is collected by this tool.
