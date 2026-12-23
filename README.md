@@ -2,7 +2,24 @@
 
 [Install](#install-and-test) · [GitHub Actions](#github-actions) · [Local MCP](#local-mcp-server) · [Release files](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0)
 
-Review Docker settings before assigning an offline job to a container. Pipe the configuration directly to the checker to avoid saving a copy of the raw export.
+Review Docker settings before assigning an offline job to a container.
+
+## Install and test
+
+Install from [PyPI](https://pypi.org/project/agent-sandbox-check/) in a Python 3.9+ virtual environment.
+
+```sh
+python3 -m pip install agent-sandbox-check
+agent-sandbox-check --help
+```
+
+Try `agent-sandbox-check example.json` from the repository root, or run `python3 agent_sandbox_check.py example.json` directly from the checkout. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
+
+Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout.
+
+## Review a container
+
+Pipe the configuration directly to the checker to avoid saving a copy of the raw export.
 
 ```sh
 set -o pipefail
@@ -10,8 +27,6 @@ docker container inspect my-agent | agent-sandbox-check -
 ```
 
 The checker needs no Docker access. For an existing file, run `agent-sandbox-check inspect.json`. Keep inspect exports private. They can contain environment secrets. The JSON report identifies containers and mounts by zero-based index and omits paths, commands and environment values.
-
-Try `python3 agent_sandbox_check.py example.json` in this checkout. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
 
 The offline policy expects a numeric nonzero UID, a read-only root filesystem, no privileged mode, no network, all capabilities dropped, no added capabilities and no host PID or IPC namespace. It flags all bind mounts and writable non-tmpfs mounts. A read-only socket bind can still grant access to a service.
 
@@ -52,7 +67,7 @@ The filter keeps only fields used by the policy. It drops environment variables,
 [Download the MCP bundle](https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent-sandbox-check.mcpb) for a client supporting MCPB 0.4 and the uv runtime. The first launch downloads dependencies. Alternatively, install the stdio command in a Python 3.10+ virtual environment.
 
 ```bash
-python3 -m pip install "agent-sandbox-check[mcp] @ https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent_sandbox_check-1.1.0-py3-none-any.whl"
+python3 -m pip install 'agent-sandbox-check[mcp]'
 ```
 
 Copy [the sample configuration](mcp.example.json) into your client. Set `command` to the absolute path of `agent-sandbox-check-mcp` and replace the sample paths with trusted absolute paths. The example fixtures are in the repository. Ask the client to call `review_agent_sandbox` with no arguments.
@@ -77,16 +92,8 @@ For a trusted rendered Compose export, set `inspect: rendered.json` and `compose
 
 This checks the supplied configuration only. It cannot validate export provenance, live isolation, image contents, kernel controls or resource limits. Use a trusted runner to collect evidence before workloads start.
 
-## Install and test
-
-In a Python 3.9+ virtual environment, run the following command.
-
-```sh
-python3 -m pip install "https://github.com/prateek121/agent-sandbox-check/releases/download/v1.1.0/agent_sandbox_check-1.1.0-py3-none-any.whl"
-```
-
-Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout. MIT licensed.
-
 ## Share a workflow
 
 [Report a use case or integration problem](https://github.com/prateek121/agent-sandbox-check/issues/new?template=workflow.yml). Include only public links or synthetic examples. No usage telemetry is collected by this tool.
+
+[MIT licensed](LICENSE).
