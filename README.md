@@ -41,11 +41,22 @@ docker compose config --format json | agent-sandbox-check --compose -
 
 For saved JSON use `agent-sandbox-check --compose rendered.json`. Each index refers to a service in alphabetical order by name, starting at zero. Mount indices follow the rendered `volumes` array. Use `cap_drop: [ALL]`, `network_mode: none`, `read_only: true` and an explicit nonzero numeric user. An image's default user cannot be confirmed here.
 
-Bind, volume and tmpfs entries are supported. Configs, secrets, inherited volumes, devices and API socket access produce separate review findings. Check the actual container with inspect as well. Image volumes, lifecycle hooks and runtime overrides are outside this preflight.
+Bind, volume and tmpfs entries are supported. Configs, secrets, inherited volumes, devices and API socket access produce separate review findings. Check the actual container with inspect as well. Image volumes and runtime overrides are outside this preflight.
+
+### Lifecycle settings
+
+The source checkout adds [Compose lifecycle checks](https://docs.docker.com/compose/how-tos/lifecycle/) beyond v1.1.0. Use `python3 agent_sandbox_check.py --compose rendered.json` from this checkout to try them. A previously passing configuration can now return exit 1 when a step requests additional access.
+
+- `pre_start` runs in a separate init container. Use [Docker Compose 5.3 or newer](https://docs.docker.com/reference/compose-file/services/#pre_start) to expand inherited settings before review. Each rendered step receives the same container policy as the service.
+- `post_start` and `pre_stop` run inside the service. The checker reviews explicit user and privilege overrides. A user override needs a numeric, nonzero UID. With no override, the service user check covers the hook.
+
+For example, `post_start[1].privileged` identifies the second post-start hook. Review why that hook needs additional access and whether it can run with the service permissions. The checker never executes commands or reports their contents. It cannot determine what a command does or whether a hook actually ran.
 
 ## Reproduce the benchmark
 
 Run `python3 benchmark.py --render` from the checkout with Docker Compose installed, or `python3 benchmark.py` to test the synthetic settings with Python alone. No containers start. Compose v5.6.0 validated the entire 12-service example. The checker flagged all nine expected policy violations, including the read-only bind mount, and left all three controls clean. The benchmark measures agreement with the [fixture expectations](benchmark.py).
+
+Run `python3 benchmark.py --lifecycle --render` to validate and review ten synthetic lifecycle cases. Omit `--render` to use Python alone. Docker Compose v5.6.0 accepted all ten configurations. Seven need review under this tool's offline policy. The other three cover an init container, an inherited user and a nonzero UID override. These counts describe the fixtures only.
 
 ## Saving a smaller export
 
