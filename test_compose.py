@@ -59,6 +59,20 @@ class ComposeTests(unittest.TestCase):
                          ["pre_start[1].writable_root", "pre_start[1].host_bind[0]",
                           "pre_stop[0].nonroot_uid_unconfirmed"])
 
+    def test_init_mount_permissions_are_independent_of_service_mount(self):
+        volume = {"type": "volume", "source": "private-data", "target": "/private"}
+        readonly = dict(volume, read_only=True)
+        # Compose can omit read_only on a read-write mount.
+        for mount in (volume, dict(volume, read_only=False), readonly):
+            with self.subTest(mount=mount):
+                step = dict(BASE, command=["true"], volumes=[mount])
+                service = dict(BASE, volumes=[readonly], pre_start=[step])
+                result = self.cli({"services": {"private-worker": service}})
+                expected = [] if mount == readonly else ["pre_start[0].writable_mount[0]"]
+                self.assertEqual(result.returncode, int(bool(expected)))
+                self.assertEqual(json.loads(result.stdout), [{"index": 0, "findings": expected}])
+                self.assertNotIn(b"private", result.stdout + result.stderr)
+
     def test_commands_and_hook_users_stay_private(self):
         hook = {"command": ["private-command"], "user": "private-user",
                 "environment": {"TOKEN": "private-value"}}

@@ -52,6 +52,10 @@ The source checkout adds [Compose lifecycle checks](https://docs.docker.com/comp
 
 For example, `post_start[1].privileged` identifies the second post-start hook. Review why that hook needs additional access and whether it can run with the service permissions. The checker never executes commands or reports their contents. It cannot determine what a command does or whether a hook actually ran.
 
+**Check the rendered step against your intended permissions.** A service can mount a named volume read-only while its init step mounts the same target read-write. In that case, `pre_start[0].writable_mount[0]` points to the first mount on the first step. Check whether the init task needs to write there.
+
+Compose JSON also loses information about [YAML merge directives](https://docs.docker.com/reference/compose-file/merge/). In a synthetic test on Compose 5.6.0, 5.6.1 and 5.8.1, putting `user: !reset null` inside a `pre_start` step produced the same JSON as omitting the step's user. Both retained the service UID. If you rely on `!reset` or `!override`, compare the rendered user, capabilities and mounts with the source configuration privately. A passing review cannot confirm that a directive took effect.
+
 ## Reproduce the benchmark
 
 Run `python3 benchmark.py --render` from the checkout with Docker Compose installed, or `python3 benchmark.py` to test the synthetic settings with Python alone. No containers start. Compose v5.6.0 validated the entire 12-service example. The checker flagged all nine expected policy violations, including the read-only bind mount, and left all three controls clean. The benchmark measures agreement with the [fixture expectations](benchmark.py).
