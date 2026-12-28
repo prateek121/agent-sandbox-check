@@ -13,7 +13,20 @@ python3 -m pip install agent-sandbox-check
 agent-sandbox-check --help
 ```
 
-Try `agent-sandbox-check example.json` from the repository root, or run `python3 agent_sandbox_check.py example.json` directly from the checkout. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
+Try a synthetic Compose service in your shell after installation. This runs offline without Docker or a checkout.
+
+```sh
+agent-sandbox-check --compose - <<'JSON'
+{"services":{"demo":{
+  "image":"example.invalid/demo:1", "user":"10001", "network_mode":"none",
+  "read_only":true, "cap_drop":["ALL"], "privileged":true
+}}}
+JSON
+```
+
+Expect one `privileged` finding and exit 1. Change `"privileged":true` to `"privileged":false` and rerun for an empty findings list and exit 0.
+
+From a checkout, run `python3 agent_sandbox_check.py example.json` to test a Docker inspect export. The sample flags `host_bind[0]` and exits 1. Set `Mounts` to `[]` to try the passing case.
 
 Exit codes are 0 for clean, 1 for review findings and 2 for invalid input or command errors. Run `python3 -m unittest discover -v` in the checkout.
 
