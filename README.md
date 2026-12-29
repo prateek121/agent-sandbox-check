@@ -93,15 +93,15 @@ The server rereads the configured files locally on each call. It provides no she
 
 ## GitHub Actions
 
-After a trusted step produces a local inspect export, add this step on an Ubuntu runner.
+After a trusted step produces a local inspect export, add this step on an Ubuntu runner. The full commit pin selects [v1.1.0](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0).
 
 ```yaml
-- uses: prateek121/agent-sandbox-check@v1.1.0
+- uses: prateek121/agent-sandbox-check@6ec9e0e50ec557b0c5a18f77cf66847ec8fbc7b5 # v1.1.0
   with:
     inspect: inspect.json
 ```
 
-For a trusted rendered Compose export, set `inspect: rendered.json` and `compose: "true"`.
+The step fails on findings or invalid input. For a trusted rendered Compose export, set `inspect: rendered.json` and `compose: "true"`.
 
 This checks the supplied configuration only. It cannot validate export provenance, live isolation, image contents, kernel controls or resource limits. Use a trusted runner to collect evidence before workloads start.
 
