@@ -1,6 +1,8 @@
 # Agent Sandbox Check
 
-[Install](#install-and-test) · [GitHub Actions](#github-actions) · [Local MCP](#local-mcp-server) · [Release files](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0)
+[![GitHub Marketplace v1.1.0](https://img.shields.io/badge/GitHub%20Marketplace-v1.1.0-0969da?logo=github&logoColor=white)](https://github.com/marketplace/actions/agent-sandbox-check)
+
+[Install](#install-and-test) · [Copy a step](#github-actions) · [Full workflow](#full-workflow) · [Marketplace](https://github.com/marketplace/actions/agent-sandbox-check) · [Local MCP](#local-mcp-server) · [Release files](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0)
 
 Review Docker settings before assigning an offline job to a container.
 
@@ -93,7 +95,9 @@ The server rereads the configured files locally on each call. It provides no she
 
 ## GitHub Actions
 
-After a trusted step produces a local inspect export, add this step on an Ubuntu runner. The full commit pin selects [v1.1.0](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0).
+### Add one step
+
+Paste this under `steps:` on an Ubuntu runner after a trusted step writes a Docker inspect export. Replace `inspect.json` with its path. Keep raw exports out of Git and logs.
 
 ```yaml
 - uses: prateek121/agent-sandbox-check@6ec9e0e50ec557b0c5a18f77cf66847ec8fbc7b5 # v1.1.0
@@ -102,6 +106,37 @@ After a trusted step produces a local inspect export, add this step on an Ubuntu
 ```
 
 The step fails on findings or invalid input. For a trusted rendered Compose export, set `inspect: rendered.json` and `compose: "true"`.
+
+### Full workflow
+
+Save as `.github/workflows/agent-sandbox-check.yml` on your default branch. Choose **Actions → Agent Sandbox Check → Run workflow**. This demo uses synthetic Compose JSON and needs no checkout, Docker daemon or secrets.
+
+```yaml
+name: Agent Sandbox Check
+on: workflow_dispatch
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write a sample Compose service
+        run: |
+          cat > rendered.json <<'JSON'
+          {"services":{"worker":{
+            "image":"example.invalid/demo:1",
+            "user":"10001:10001",
+            "network_mode":"none",
+            "read_only":true,
+            "cap_drop":["ALL"]
+          }}}
+          JSON
+      - uses: prateek121/agent-sandbox-check@6ec9e0e50ec557b0c5a18f77cf66847ec8fbc7b5 # v1.1.0
+        with:
+          inspect: rendered.json
+          compose: "true"
+```
+
+Expect an empty findings list. Change `"read_only":true` to `"read_only":false` in the sample to see the step fail with `writable_root`.
 
 This checks the supplied configuration only. It cannot validate export provenance, live isolation, image contents, kernel controls or resource limits. Use a trusted runner to collect evidence before workloads start.
 
