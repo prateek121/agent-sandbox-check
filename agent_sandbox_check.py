@@ -5,6 +5,11 @@ import sys
 from pathlib import Path
 
 
+def _numeric_nonroot(user):
+    uid = user.partition(":")[0]
+    return uid.isascii() and uid.isdecimal() and bool(uid.strip("0"))
+
+
 def review(container):
     host = container["HostConfig"]
     user = container["Config"]["User"]
@@ -22,8 +27,7 @@ def review(container):
         findings.append("writable_root")
     if host["NetworkMode"] != "none":
         findings.append("network_enabled")
-    uid = user.split(":")[0]
-    if not uid.isascii() or not uid.isdecimal() or not uid.strip("0"):
+    if not _numeric_nonroot(user):
         findings.append("nonroot_uid_unconfirmed")
     if host["CapAdd"] or "ALL" not in (host["CapDrop"] or []):
         findings.append("capabilities")
@@ -40,8 +44,8 @@ def review(container):
     return findings
 
 
-def _review_service(service):
-    """Map a rendered Compose service onto the inspect policy without launching it."""
+def _review_container(service):
+    """Apply the policy to a rendered service or an expanded init container."""
     if not isinstance(service, dict):
         raise ValueError
     for key in ("privileged", "read_only", "use_api_socket"):
@@ -82,6 +86,44 @@ def _review_service(service):
     for field in ("configs", "secrets", "volumes_from", "use_api_socket", "devices"):
         if service.get(field):
             findings.append("review_" + field)
+    return findings
+
+
+_PHASES = ("pre_start", "post_start", "pre_stop")
+
+
+def _review_hook(hook):
+    """Check overrides inside the main container. The service covers inherited settings."""
+    command = hook["command"]
+    if isinstance(command, list):
+        if not command or not all(isinstance(arg, str) for arg in command) or not command[0].strip():
+            raise ValueError
+    elif not isinstance(command, str) or not command.strip():
+        raise ValueError
+    if not isinstance(hook.get("privileged", False), bool):
+        raise ValueError
+    if "user" in hook and not isinstance(hook["user"], str):
+        raise ValueError
+    findings = []
+    if hook.get("privileged"):
+        findings.append("privileged")
+    if "user" in hook and not _numeric_nonroot(hook["user"]):
+        findings.append("nonroot_uid_unconfirmed")
+    return findings
+
+
+def _review_service(service):
+    findings = _review_container(service)
+    for phase in _PHASES:
+        steps = service.get(phase, [])
+        if not isinstance(steps, list):
+            raise ValueError
+        for index, step in enumerate(steps):
+            if not isinstance(step, dict) or any(key in step for key in _PHASES):
+                raise ValueError
+            # Compose resolves pre_start inheritance when it renders the model.
+            codes = _review_container(step) if phase == "pre_start" else _review_hook(step)
+            findings.extend(f"{phase}[{index}].{code}" for code in codes)
     return findings
 
 
