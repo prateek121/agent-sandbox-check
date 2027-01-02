@@ -1,6 +1,7 @@
 # Agent Sandbox Check
 
 [![GitHub Marketplace v1.1.0](https://img.shields.io/badge/GitHub%20Marketplace-v1.1.0-0969da?logo=github&logoColor=white)](https://github.com/marketplace/actions/agent-sandbox-check)
+[![M8ven Score](https://m8ven.ai/badge/mcp/prateek121-agent-sandbox-check-a6skg3?v=67f3c950ed52147b40eaae4986f00f89)](https://m8ven.ai/mcp/prateek121-agent-sandbox-check-a6skg3?s=readme)
 
 [Install](#install-and-test) · [Copy a step](#github-actions) · [Full workflow](#full-workflow) · [Marketplace](https://github.com/marketplace/actions/agent-sandbox-check) · [Local MCP](#local-mcp-server) · [Release files](https://github.com/prateek121/agent-sandbox-check/releases/tag/v1.1.0)
 
